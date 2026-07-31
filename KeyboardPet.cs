@@ -32,6 +32,10 @@ namespace KeyboardPet
         private const string AutoStartRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string SettingsRegistryPath = @"Software\StefanieDesktopPet";
         private const string MusicLibraryPath = @"D:\BaiduNetdiskDownload\总";
+        private static readonly string ImportedMusicPath = IOPath.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+            "Stefanie",
+            "我的音乐");
 
         private readonly Canvas root;
         private readonly Image petImage;
@@ -210,6 +214,7 @@ namespace KeyboardPet
         private sealed class AlbumInfo
         {
             public string Name;
+            public bool IsImported;
             public readonly List<string> Tracks = new List<string>();
             public readonly List<MenuItem> TrackMenuItems = new List<MenuItem>();
         }
@@ -829,34 +834,156 @@ namespace KeyboardPet
         private void LoadMusicLibrary()
         {
             musicAlbums.Clear();
-            if (!Directory.Exists(MusicLibraryPath))
+            if (Directory.Exists(MusicLibraryPath))
+            {
+                string[] albumDirectories;
+                try
+                {
+                    albumDirectories = Directory.GetDirectories(MusicLibraryPath);
+                    Array.Sort(albumDirectories, StringComparer.CurrentCultureIgnoreCase);
+                }
+                catch
+                {
+                    albumDirectories = new string[0];
+                }
+
+                foreach (string albumDirectory in albumDirectories)
+                {
+                    AlbumInfo album = new AlbumInfo();
+                    album.Name = CleanAlbumName(IOPath.GetFileName(albumDirectory));
+                    AddAudioFiles(album, albumDirectory, SearchOption.AllDirectories);
+                    if (album.Tracks.Count > 0)
+                        musicAlbums.Add(album);
+                }
+
+                AlbumInfo singles = new AlbumInfo();
+                singles.Name = "单曲";
+                AddAudioFiles(singles, MusicLibraryPath, SearchOption.TopDirectoryOnly);
+                if (singles.Tracks.Count > 0)
+                    musicAlbums.Add(singles);
+            }
+
+            AlbumInfo imported = new AlbumInfo();
+            imported.Name = "我的音乐";
+            imported.IsImported = true;
+            AddAudioFiles(imported, ImportedMusicPath, SearchOption.AllDirectories);
+            if (imported.Tracks.Count > 0)
+                musicAlbums.Add(imported);
+        }
+
+        private void ImportMusicFiles()
+        {
+            OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Title = "添加音乐到 Stefanie";
+            dialog.Multiselect = true;
+            dialog.CheckFileExists = true;
+            dialog.Filter =
+                "音频文件|*.mp3;*.flac;*.wav;*.wma;*.m4a;*.aac;*.ogg|" +
+                "所有文件|*.*";
+
+            bool? result = dialog.ShowDialog(this);
+            if (result != true || dialog.FileNames.Length == 0)
                 return;
 
-            string[] albumDirectories;
+            int importedCount = 0;
+            int skippedCount = 0;
             try
             {
-                albumDirectories = Directory.GetDirectories(MusicLibraryPath);
-                Array.Sort(albumDirectories, StringComparer.CurrentCultureIgnoreCase);
+                Directory.CreateDirectory(ImportedMusicPath);
             }
-            catch
+            catch (Exception error)
             {
+                MessageBox.Show(
+                    this,
+                    "无法创建音乐文件夹：\n" + error.Message,
+                    "Stefanie",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
                 return;
             }
 
-            foreach (string albumDirectory in albumDirectories)
+            foreach (string sourcePath in dialog.FileNames)
             {
-                AlbumInfo album = new AlbumInfo();
-                album.Name = CleanAlbumName(IOPath.GetFileName(albumDirectory));
-                AddAudioFiles(album, albumDirectory, SearchOption.AllDirectories);
-                if (album.Tracks.Count > 0)
-                    musicAlbums.Add(album);
+                try
+                {
+                    if (!IsSupportedAudioFile(sourcePath))
+                    {
+                        skippedCount++;
+                        continue;
+                    }
+
+                    string fileName = IOPath.GetFileName(sourcePath);
+                    string originalDestination =
+                        IOPath.Combine(ImportedMusicPath, fileName);
+                    if (string.Equals(
+                        IOPath.GetFullPath(sourcePath),
+                        IOPath.GetFullPath(originalDestination),
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        skippedCount++;
+                        continue;
+                    }
+
+                    string destinationPath = UniqueImportedMusicPath(fileName);
+                    File.Copy(sourcePath, destinationPath, false);
+                    importedCount++;
+                }
+                catch
+                {
+                    skippedCount++;
+                }
             }
 
-            AlbumInfo singles = new AlbumInfo();
-            singles.Name = "单曲";
-            AddAudioFiles(singles, MusicLibraryPath, SearchOption.TopDirectoryOnly);
-            if (singles.Tracks.Count > 0)
-                musicAlbums.Add(singles);
+            LoadMusicLibrary();
+            BuildContextMenu();
+
+            string message = importedCount > 0
+                ? "已添加 " + importedCount + " 首歌曲到“我的音乐”。"
+                : "没有添加新的歌曲。";
+            if (skippedCount > 0)
+                message += "\n另有 " + skippedCount + " 个文件未导入。";
+            message += "\n\n保存位置：\n" + ImportedMusicPath;
+
+            MessageBox.Show(
+                this,
+                message,
+                "Stefanie",
+                MessageBoxButton.OK,
+                importedCount > 0
+                    ? MessageBoxImage.Information
+                    : MessageBoxImage.Warning);
+        }
+
+        private static string UniqueImportedMusicPath(string fileName)
+        {
+            string candidate = IOPath.Combine(ImportedMusicPath, fileName);
+            if (!File.Exists(candidate))
+                return candidate;
+
+            string stem = IOPath.GetFileNameWithoutExtension(fileName);
+            string extension = IOPath.GetExtension(fileName);
+            int suffix = 2;
+            do
+            {
+                candidate = IOPath.Combine(
+                    ImportedMusicPath,
+                    stem + " (" + suffix + ")" + extension);
+                suffix++;
+            }
+            while (File.Exists(candidate));
+            return candidate;
+        }
+
+        private static bool IsSupportedAudioFile(string file)
+        {
+            string extension = IOPath.GetExtension(file).ToLowerInvariant();
+            return extension == ".mp3" ||
+                extension == ".flac" ||
+                extension == ".wav" ||
+                extension == ".wma" ||
+                extension == ".m4a" ||
+                extension == ".aac" ||
+                extension == ".ogg";
         }
 
         private static void AddAudioFiles(
@@ -877,17 +1004,8 @@ namespace KeyboardPet
             Array.Sort(files, StringComparer.CurrentCultureIgnoreCase);
             foreach (string file in files)
             {
-                string extension = IOPath.GetExtension(file).ToLowerInvariant();
-                if (extension == ".mp3" ||
-                    extension == ".flac" ||
-                    extension == ".wav" ||
-                    extension == ".wma" ||
-                    extension == ".m4a" ||
-                    extension == ".aac" ||
-                    extension == ".ogg")
-                {
+                if (IsSupportedAudioFile(file))
                     album.Tracks.Add(file);
-                }
             }
         }
 
@@ -918,38 +1036,71 @@ namespace KeyboardPet
             MenuItem musicMenu = new MenuItem();
             musicMenu.Header = "歌曲 · 孙燕姿";
 
-            if (musicAlbums.Count == 0)
+            MenuItem importedMusicMenu = new MenuItem();
+            importedMusicMenu.Header = "我的音乐";
+
+            MenuItem importMusicItem = new MenuItem();
+            importMusicItem.Header = "添加本地音乐…";
+            importMusicItem.Click += delegate { ImportMusicFiles(); };
+            importedMusicMenu.Items.Add(importMusicItem);
+            importedMusicMenu.Items.Add(new Separator());
+
+            bool hasSingerAlbums = false;
+            bool hasImportedTracks = false;
+            foreach (AlbumInfo album in musicAlbums)
+            {
+                MenuItem albumMenu = null;
+                if (!album.IsImported)
+                {
+                    albumMenu = new MenuItem();
+                    albumMenu.Header = album.Name;
+                    hasSingerAlbums = true;
+                }
+
+                album.TrackMenuItems.Clear();
+                for (int index = 0; index < album.Tracks.Count; index++)
+                {
+                    int selectedIndex = index;
+                    AlbumInfo selectedAlbum = album;
+                    MenuItem trackMenu = new MenuItem();
+                    trackMenu.Header =
+                        IOPath.GetFileNameWithoutExtension(album.Tracks[index]);
+                    trackMenu.IsCheckable = true;
+                    trackMenu.Click += delegate
+                    {
+                        PlayTrack(selectedAlbum, selectedIndex);
+                    };
+                    album.TrackMenuItems.Add(trackMenu);
+
+                    if (album.IsImported)
+                    {
+                        hasImportedTracks = true;
+                        importedMusicMenu.Items.Add(trackMenu);
+                    }
+                    else
+                    {
+                        albumMenu.Items.Add(trackMenu);
+                    }
+                }
+
+                if (!album.IsImported)
+                    musicMenu.Items.Add(albumMenu);
+            }
+
+            if (!hasSingerAlbums)
             {
                 MenuItem unavailable = new MenuItem();
-                unavailable.Header = "未找到音乐文件夹";
+                unavailable.Header = "未找到孙燕姿曲库";
                 unavailable.IsEnabled = false;
                 musicMenu.Items.Add(unavailable);
             }
-            else
+
+            if (!hasImportedTracks)
             {
-                foreach (AlbumInfo album in musicAlbums)
-                {
-                    MenuItem albumMenu = new MenuItem();
-                    albumMenu.Header = album.Name;
-                    album.TrackMenuItems.Clear();
-
-                    for (int index = 0; index < album.Tracks.Count; index++)
-                    {
-                        int selectedIndex = index;
-                        AlbumInfo selectedAlbum = album;
-                        MenuItem trackMenu = new MenuItem();
-                        trackMenu.Header = IOPath.GetFileNameWithoutExtension(album.Tracks[index]);
-                        trackMenu.IsCheckable = true;
-                        trackMenu.Click += delegate
-                        {
-                            PlayTrack(selectedAlbum, selectedIndex);
-                        };
-                        album.TrackMenuItems.Add(trackMenu);
-                        albumMenu.Items.Add(trackMenu);
-                    }
-
-                    musicMenu.Items.Add(albumMenu);
-                }
+                MenuItem empty = new MenuItem();
+                empty.Header = "尚未添加歌曲";
+                empty.IsEnabled = false;
+                importedMusicMenu.Items.Add(empty);
             }
 
             MenuItem playbackMenu = new MenuItem();
@@ -984,6 +1135,7 @@ namespace KeyboardPet
             UpdatePlaybackControls();
 
             contextMenu.Items.Add(musicMenu);
+            contextMenu.Items.Add(importedMusicMenu);
             contextMenu.Items.Add(playbackMenu);
         }
 
