@@ -39,3 +39,23 @@
 ```powershell
 .\build.ps1
 ```
+
+## macOS
+
+仓库同时提供原生 AppKit/AVFoundation 版本，支持 macOS 12 及以上以及
+Apple Silicon、Intel 两种架构。macOS 版本保留透明置顶窗口、拖动跑步动画、
+眨眼与待机动作、歌词气泡、可点击歌词、本地音乐导入、播放控制、大小调整、
+设置保存、单实例和开机启动。
+
+从 GitHub Release 下载 `Stefanie-macOS.dmg`，打开后将 Stefanie 拖入
+Applications。当前构建使用临时签名；首次运行如被 Gatekeeper 阻止，请在 Finder
+中右键 Stefanie 并选择“打开”。
+
+macOS 版不会包含歌曲。可在角色右键菜单选择“我的音乐”→“添加本地音乐…”，歌曲
+会复制到 `~/Music/Stefanie/我的音乐`。
+
+在 macOS 上重新构建：
+
+```bash
+bash macos/build-macos.sh
+```
