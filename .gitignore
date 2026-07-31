@@ -1,0 +1,17 @@
+# Visual Studio and compiler output
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.pdb
+
+# Generated application packages (published through GitHub Releases)
+dist/
+output/
+
+# Local-only development material
+skill-staging/
+github-login.cmd
+make_pet_spritesheet.py
+
