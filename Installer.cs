@@ -33,6 +33,8 @@ namespace StefanieInstaller
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            bool unattended = HasArgument(args, "/silent") ||
+                HasArgument(args, "/quiet");
 
             try
             {
@@ -53,13 +55,29 @@ namespace StefanieInstaller
             }
             catch (Exception exception)
             {
-                MessageBox.Show(
-                    "操作未完成：\n" + exception.Message,
-                    ProductName,
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                WriteInstallerError(exception);
+                if (!unattended)
+                {
+                    MessageBox.Show(
+                        "操作未完成：\n" + exception.Message,
+                        ProductName,
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
                 Environment.ExitCode = 1;
             }
+        }
+
+        private static void WriteInstallerError(Exception exception)
+        {
+            try
+            {
+                File.AppendAllText(
+                    Path.Combine(Path.GetTempPath(), ProductName + "-Installer.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " +
+                    exception.ToString() + Environment.NewLine);
+            }
+            catch { }
         }
 
         private static string InstallDirectory

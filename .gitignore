@@ -6,12 +6,33 @@ obj/
 *.suo
 *.pdb
 
+# Credentials and machine-local configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+secrets.json
+appsettings.*.local.json
+*.log
+
+# User-owned media must never be committed
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.wav
+*.wma
+
 # Generated application packages (published through GitHub Releases)
 dist/
 output/
+dist-macos-download/
 
 # Local-only development material
 skill-staging/
 github-login.cmd
 make_pet_spritesheet.py
-
+interaction-check-*.png

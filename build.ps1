@@ -5,6 +5,7 @@ $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $asset = Join-Path $projectDir "assets\pet-spritesheet.png"
 $singingAsset = Join-Path $projectDir "assets\singing-mouth-frames.png"
 $icon = Join-Path $projectDir "assets\stefanie.ico"
+$manifest = Join-Path $projectDir "Stefanie.exe.manifest"
 $dist = Join-Path $projectDir "dist"
 $output = Join-Path $dist "Stefanie.exe"
 $setupOutput = Join-Path $dist "Stefanie-Setup.exe"
@@ -25,6 +26,9 @@ if (-not (Test-Path -LiteralPath $singingAsset)) {
 if (-not (Test-Path -LiteralPath $icon)) {
     throw "找不到程序图标：$icon"
 }
+if (-not (Test-Path -LiteralPath $manifest)) {
+    throw "找不到 DPI manifest：$manifest"
+}
 if (-not (Test-Path -LiteralPath $dist)) {
     New-Item -ItemType Directory -Path $dist | Out-Null
 }
@@ -36,6 +40,7 @@ if (-not (Test-Path -LiteralPath $dist)) {
     /optimize+ `
     /platform:anycpu `
     /win32icon:"$icon" `
+    /win32manifest:"$manifest" `
     /out:"$output" `
     /resource:"$asset",KeyboardPet.Spritesheet.png `
     /resource:"$singingAsset",KeyboardPet.SingingMouth.png `
@@ -43,7 +48,18 @@ if (-not (Test-Path -LiteralPath $dist)) {
     /reference:"$presentationFramework" `
     /reference:"$windowsBase" `
     /reference:"$systemXaml" `
-    (Join-Path $projectDir "KeyboardPet.cs")
+    /reference:System.Windows.Forms.dll `
+    /reference:System.Drawing.dll `
+    (Join-Path $projectDir "KeyboardPet.cs") `
+    (Join-Path $projectDir "KeyboardPet.Animation.cs") `
+    (Join-Path $projectDir "KeyboardPet.Music.cs") `
+    (Join-Path $projectDir "KeyboardPet.Bubble.cs") `
+    (Join-Path $projectDir "KeyboardPet.Settings.cs") `
+    (Join-Path $projectDir "KeyboardPet.Window.cs") `
+    (Join-Path $projectDir "KeyboardPet.SingleInstance.cs") `
+    (Join-Path $projectDir "PetInteraction.cs") `
+    (Join-Path $projectDir "PetRuntime.cs") `
+    (Join-Path $projectDir "PetShell.cs")
 
 if ($LASTEXITCODE -ne 0) {
     throw "编译失败，退出代码：$LASTEXITCODE"

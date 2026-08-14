@@ -1,0 +1,20 @@
+name: Windows build and tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit, build, single-instance and installer lifecycle tests
+        shell: powershell
+        run: .\test.ps1 -Integration -Lifecycle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-pet-windows
+          path: |
+            dist/*.exe
