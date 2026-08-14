@@ -1,0 +1,41 @@
+name: Build macOS DMG
+
+on:
+  push:
+    branches:
+      - codex/add-macos-app
+    paths:
+      - "macos/**"
+      - "assets/**"
+      - "KeyboardPet.cs"
+      - ".github/workflows/build-macos.yml"
+  pull_request:
+    paths:
+      - "macos/**"
+      - "assets/**"
+      - "KeyboardPet.cs"
+      - ".github/workflows/build-macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build universal app and DMG
+        run: bash macos/build-macos.sh
+
+      - name: Upload macOS packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stefanie-macOS
+          path: |
+            dist-macos/Stefanie-macOS.dmg
+            dist-macos/Stefanie-macOS.zip
+          if-no-files-found: error
